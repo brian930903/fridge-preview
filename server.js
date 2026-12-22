@@ -8,6 +8,10 @@ import { GoogleGenAI, Modality, Type } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (process.loadEnvFile) {
+  try { process.loadEnvFile(path.join(__dirname, '.env.local')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const indexPath = path.join(__dirname, 'index.html');
@@ -19,15 +23,15 @@ const MAX_WS_PAYLOAD_BYTES = 1_500_000;
 const BASE64_PATTERN = /^[A-Za-z0-9+/=]+$/;
 
 // Dedicated module-scope Live API client using v1beta (required for BidiGenerateContent).
-const liveAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || '',
+const liveAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
   apiVersion: 'v1beta',
   httpOptions: {
     headers: {
       'User-Agent': 'aistudio-build',
     },
   },
-});
+}) : null;
 
 const updateIngredientsTool = {
   name: 'update_ingredients',
@@ -185,7 +189,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', async (clientWs) => {
-  if (!process.env.GEMINI_API_KEY) {
+  if (!liveAi) {
     sendJson(clientWs, {
       type: 'error',
       code: 'MISSING_API_KEY',

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>冰箱食材相機預覽</title>
+<title>冰箱裡有什麼？</title>
 <meta name="description" content="開啟相機將鏡頭對準冰箱的本機相機預覽原型，透過後端串接 Gemini Live 即時辨識食材並提供可修改清單。">
-<meta property="og:title" content="冰箱食材相機預覽">
+<meta property="og:title" content="冰箱裡有什麼？">
 <meta property="og:description" content="開啟相機將鏡頭對準冰箱的本機相機預覽原型，透過後端串接 Gemini Live 即時辨識食材並提供可修改清單。">
 <style>
 * { box-sizing: border-box; }
@@ -57,13 +57,29 @@ input[type="text"]:focus { outline: 2px solid #256b46; outline-offset: -1px; bac
   .ingredient-row { grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) auto; }
   .ingredient-row .tag { display: none; }
 }
+
+summary { cursor: pointer; font-weight: 650; padding: 14px 0; }
+#camera > summary { background: #256b46; color: white; border-radius: 12px; padding-inline: 16px; }
+.preview { margin-top: 12px; }
+#recipes details { border-top: 1px solid #d6e2d8; }
+#recipes summary { line-height: 1.7; }
+#recipes small { display: block; color: #53695a; font-weight: 400; }
+#recipes .tag { float: right; margin-left: 4px; }
+.missing { color: #844408; background: #fff1d9; }
+#recipes ol { padding-left: 1.5em; line-height: 1.8; }
+#recipes p { font-size: .94rem; }
+#recipeStatus { color: #435c4e; }
+#readyOnly { width: 18px; height: 18px; vertical-align: middle; accent-color: #256b46; }
+#filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#filters label { padding: 10px 0; }
 </style>
 </head>
 <body>
 <main>
-  <h1>冰箱食材相機預覽</h1>
-  <p class="subtitle">開啟相機並將鏡頭對準冰箱，啟動即時辨識後可由後端串接 Gemini Live 自動整理食材清單，也能隨時手動修改。</p>
+  <h1>冰箱裡有什麼？</h1>
+  <p class="subtitle">手動加入食材，或用相機辨識。下方會自動推薦對應的家常菜。</p>
 
+  <details id="camera"><summary>用相機辨識食材</summary>
   <div class="preview">
     <video id="video" autoplay muted playsinline hidden></video>
     <span id="empty">相機尚未開啟</span>
@@ -85,9 +101,10 @@ input[type="text"]:focus { outline: 2px solid #256b46; outline-offset: -1px; bac
     <p id="transcript" class="transcript" hidden></p>
   </div>
 
+  </details>
   <section class="card" aria-labelledby="listTitle">
     <div class="list-header">
-      <h2 id="listTitle">辨識食材清單<span id="itemCount" class="count-label">（0 項）</span></h2>
+      <h2 id="listTitle">我的食材<span id="itemCount" class="count-label">（0 項）</span></h2>
       <div class="list-actions">
         <button id="copyBtn" class="btn-small" type="button" disabled>複製清單</button>
         <button id="clearBtn" class="btn-small danger" type="button" disabled>清空清單</button>
@@ -104,6 +121,15 @@ input[type="text"]:focus { outline: 2px solid #256b46; outline-offset: -1px; bac
     <p id="emptyList" class="empty-list">目前還沒有食材。開啟相機並開始即時辨識，或在上方手動新增。</p>
   </section>
 
+  <section class="card" aria-labelledby="recipeTitle">
+    <div id="filters">
+      <h2 id="recipeTitle">今天煮什麼？</h2>
+      <label><input type="checkbox" id="readyOnly"> 只看主料齊全</label>
+    </div>
+    <p id="recipeStatus" role="status"></p>
+    <div id="recipes"></div>
+    <p class="hint">只比對主料名稱，份量與調味料請展開食譜確認。</p>
+  </section>
   <p class="hint">手機測試需透過 HTTPS 網址並允許相機權限。即時辨識畫面僅送往後端串接 Gemini Live，不會在前端暴露任何憑證。</p>
 </main>
 
@@ -208,6 +234,7 @@ function updateListMeta() {
   emptyListEl.hidden = items.length > 0;
   btnCopy.disabled = items.length === 0;
   btnClear.disabled = items.length === 0;
+  renderRecipes();
 }
 
 function renderList() {
@@ -251,6 +278,8 @@ function renderList() {
       }
       if (nextName !== item.name) {
         item.name = nextName;
+        removeBtn.setAttribute('aria-label', '刪除 ' + nextName);
+        renderRecipes();
         item.source = 'manual';
         tag.className = 'tag manual';
         tag.textContent = '手動';
@@ -693,6 +722,95 @@ btnClear.onclick = () => {
 };
 
 window.addEventListener('pagehide', () => closeCamera());
+
+// 菜名、分鐘、主料、參考用量、步驟
+const cookbook = [
+  ['番茄炒蛋', 12, ['番茄','雞蛋'], '番茄 2 顆、雞蛋 3 顆、油 1 大匙、鹽少許',
+    '番茄切塊，蛋加鹽打散。','熱油炒蛋至凝固後盛出。','原鍋炒番茄至出汁，放回雞蛋拌炒至熟透。'],
+  ['蔥花蛋', 8, ['青蔥','雞蛋'], '青蔥 2 根、雞蛋 3 顆、油 1 大匙、鹽少許',
+    '青蔥切末，與蛋、鹽攪勻。','平底鍋熱油，倒入蛋液，以中小火煎至底部定型。','翻面煎至中央熟透。'],
+  ['黃金蛋炒飯', 10, ['白飯','雞蛋'], '白飯 1 碗、雞蛋 2 顆、油 1 大匙、鹽少許',
+    '白飯撥鬆，蛋打散。','熱油炒蛋，待蛋液半凝固時加入白飯。','炒散至蛋熟、飯熱透，加鹽拌勻。'],
+  ['滑嫩蒸蛋', 18, ['雞蛋'], '雞蛋 2 顆、水 150 毫升、鹽少許',
+    '雞蛋與水、鹽拌勻，過篩倒入耐熱碗。','蓋上小盤，水滾後小火蒸約 12 分鐘，確認中心完全凝固。'],
+  ['番茄豆腐湯', 15, ['番茄','豆腐'], '番茄 2 顆、豆腐 1 盒、水 500 毫升、油與鹽少許',
+    '番茄和豆腐切塊，少油炒軟番茄。','加水煮滾，放入豆腐小火煮 5 分鐘，加鹽調味。'],
+  ['蒜炒高麗菜', 8, ['高麗菜','蒜頭'], '高麗菜 ¼ 顆、蒜頭 2 瓣、油 1 大匙、鹽少許',
+    '高麗菜洗淨撕片，蒜頭切末。','熱油炒香蒜末，加入高麗菜與兩匙水，加蓋燜 2 分鐘。','開蓋加鹽快炒至菜梗軟脆。'],
+  ['洋蔥馬鈴薯煎餅', 20, ['洋蔥','馬鈴薯'], '洋蔥 ¼ 顆、馬鈴薯 2 顆、油 1 大匙、鹽少許',
+    '洋蔥、去皮馬鈴薯切細絲，拌少許鹽，保留馬鈴薯澱粉。','鍋中熱油，將菜絲鋪薄壓平，中小火煎至底部金黃。','翻面續煎至馬鈴薯熟軟。'],
+  ['奶香薯泥', 25, ['馬鈴薯','鮮奶'], '馬鈴薯 2 顆、鮮奶 60 毫升、鹽少許',
+    '馬鈴薯去皮切小塊，水煮至能用叉子輕鬆壓碎。','瀝乾趁熱壓泥，分次拌入溫鮮奶，加鹽調味。'],
+  ['香煎豆腐', 12, ['豆腐'], '板豆腐 1 盒、油 1 大匙、醬油 1 大匙',
+    '豆腐切厚片，擦乾表面水分。','熱油以中火煎至兩面金黃，淋上醬油和兩匙水，煮至入味。'],
+  ['菇菇炒蛋', 10, ['香菇','雞蛋'], '鮮香菇 5 朵、雞蛋 2 顆、油 1 大匙、鹽少許',
+    '香菇洗淨切片，雞蛋加鹽打散。','熱油將菇片炒熟，倒入蛋液，翻炒至蛋熟透。'],
+  ['洋蔥炒豬肉', 15, ['洋蔥','豬肉片'], '洋蔥 1 顆、豬肉片 200 克、醬油 1 大匙、油少許',
+    '洋蔥切絲，熱油炒至微透明。','加入豬肉片逐片撥開炒勻，加醬油和少量水，煮至肉片完全熟透。'],
+  ['蒜香雞胸肉', 18, ['雞胸肉','蒜頭'], '雞胸肉 1 片、蒜頭 3 瓣、油 1 大匙、鹽少許',
+    '蒜頭切末，雞胸肉切薄片拌鹽。','中火熱油，將肉片攤平煎至兩面上色。','加入蒜末與少量水，燜煮至肉片中心熟透。']
+];
+
+const aliases = new Map(Object.entries({
+  西紅柿:'番茄', 蕃茄:'番茄', 大番茄:'番茄', 牛番茄:'番茄', 蛋:'雞蛋', 土雞蛋:'雞蛋',
+  蔥:'青蔥', 葱:'青蔥', 蔥花:'青蔥', 大蒜:'蒜頭', 蒜:'蒜頭', 蒜末:'蒜頭',
+  米飯:'白飯', 隔夜飯:'白飯', 冷飯:'白飯', 板豆腐:'豆腐', 牛奶:'鮮奶',
+  甘藍菜:'高麗菜', 包心菜:'高麗菜', 鮮香菇:'香菇', 雞胸:'雞胸肉'
+}));
+function findRecipes(names) {
+  const available = new Set(names.map(normalizeName).map(n => aliases.get(n) || n));
+  return cookbook.map(([title, minutes, ingredients, amounts, ...steps]) => ({
+    title, minutes, amounts, steps,
+    have: ingredients.filter(n => available.has(n)),
+    need: ingredients.filter(n => !available.has(n))
+  })).filter(r => r.have.length)
+    .sort((a,b) => a.need.length - b.need.length || b.have.length - a.have.length || a.minutes - b.minutes);
+}
+
+const readyOnly = byId('readyOnly');
+let lastSearch;
+function renderRecipes() {
+  const names = items.map(item => item.name);
+  const key = JSON.stringify([names, readyOnly.checked]);
+  if (key === lastSearch) return;
+  lastSearch = key;
+  const matches = findRecipes(names);
+  const ready = matches.filter(r => !r.need.length);
+  const results = readyOnly.checked ? ready : matches;
+  byId('recipeStatus').textContent = !names.length ? '試著新增「番茄」和「雞蛋」。'
+    : !matches.length ? '內建食譜沒有符合的菜色，請試試其他食材或名稱。'
+    : !results.length ? '還沒有主料齊全的菜色，取消勾選就能查看缺少的食材。'
+    : '找到 ' + results.length + ' 道，主料齊全 ' + ready.length + ' 道。點選菜名看做法。';
+  const list = byId('recipes');
+  const opened = new Set(Array.from(list.querySelectorAll('details[open]'), d => d.dataset.title));
+  list.replaceChildren();
+  for (const r of results) {
+    const row = document.createElement('details');
+    row.dataset.title = r.title;
+    row.open = opened.has(r.title);
+    const summary = document.createElement('summary');
+    const badge = document.createElement('span');
+    badge.className = r.need.length ? 'tag missing' : 'tag ai';
+    badge.textContent = r.need.length ? '缺 ' + r.need.length + ' 項' : '主料齊全';
+    const note = document.createElement('small');
+    note.textContent = '已有 ' + r.have.join('、') + (r.need.length ? '　還缺 ' + r.need.join('、') : '');
+    summary.append(badge, r.title + ' · ' + r.minutes + ' 分鐘', note);
+    const amounts = document.createElement('p');
+    amounts.textContent = r.amounts;
+    const steps = document.createElement('ol');
+    for (const step of r.steps) {
+      const li = document.createElement('li');
+      li.textContent = step;
+      steps.append(li);
+    }
+    row.append(summary, amounts, steps);
+    list.append(row);
+  }
+}
+readyOnly.onchange = renderRecipes;
+byId('camera').ontoggle = () => {
+  if (!byId('camera').open) closeCamera();
+};
 
 renderList();
 updateLiveButtons();
