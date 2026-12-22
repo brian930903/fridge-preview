@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冰箱食材相機預覽</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f1f5f2; color: #1c3026; }
+main { max-width: 600px; margin: auto; padding: 24px 16px 40px; }
+h1 { font-size: 1.6rem; margin: 0 0 8px; }
+p { line-height: 1.6; }
+.preview { aspect-ratio: 3 / 4; max-height: 65vh; background: #1a2820; color: white; border-radius: 20px; overflow: hidden; display: grid; place-items: center; }
+video { width: 100%; height: 100%; object-fit: cover; }
+[hidden] { display: none !important; }
+.controls { display: flex; gap: 12px; margin-top: 16px; }
+button { flex: 1; padding: 14px; border: 0; border-radius: 12px; font: inherit; font-weight: bold; cursor: pointer; }
+#start { background: #256b46; color: white; }
+#stop { background: #dbe6dd; color: #1c3026; }
+button:disabled { opacity: .45; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+<h1>冰箱食材相機預覽</h1>
+<p>開啟相機，將鏡頭對準冰箱。這個原型只顯示預覽，不會上傳影像。</p>
+<div class="preview">
+<video id="video" autoplay muted playsinline hidden></video>
+<span id="empty">相機尚未開啟</span>
+</div>
+<div class="controls">
+<button id="start" type="button">開啟相機</button>
+<button id="stop" type="button" disabled>停止相機</button>
+</div>
+<p id="status" role="status">按下開啟相機，並允許瀏覽器使用相機。</p>
+<p>手機測試需透過 HTTPS 網址，並允許相機權限。</p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const v = byId('video'), empty = byId('empty'), msg = byId('status');
+const btnStart = byId('start'), btnStop = byId('stop');
+let stream = null, version = 0;
+function closeCamera(message = '相機已關閉。') {
+  version++;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; v.srcObject = null; v.hidden = true; empty.hidden = false;
+  btnStart.disabled = false; btnStop.disabled = true; msg.textContent = message;
+}
+btnStart.onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = '請使用 HTTPS 網址及支援相機的瀏覽器。'; return;
+  }
+  const current = ++version;
+  btnStart.disabled = true; btnStop.disabled = false;
+  msg.textContent = '正在開啟相機…';
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (current !== version) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s; v.srcObject = s; v.hidden = false; empty.hidden = true;
+    msg.textContent = '相機已開啟。';
+  } catch (e) {
+    if (current === version) closeCamera(e.name === 'NotAllowedError' ? '相機權限遭拒，請在瀏覽器設定中允許。' : '無法開啟相機，請檢查裝置和權限。');
+  }
+};
+btnStop.onclick = () => closeCamera();
+window.addEventListener('pagehide', () => closeCamera());
+</script>
+</body>
+</html>
