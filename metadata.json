@@ -1,0 +1,6 @@
+{
+  "name": "冰箱食材相機預覽",
+  "description": "開啟相機將鏡頭對準冰箱的本機相機預覽原型，透過後端串接 Gemini Live 即時辨識食材並提供可修改清單。",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
