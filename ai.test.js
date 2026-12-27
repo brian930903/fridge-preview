@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExpiry, validateRecipes, installAI } from './ai.js';
+import { selectExpiry, isExpiry, validateRecipes, installAI } from './ai.js';
 import express from 'express';
 test('只接受明確的有效日期與合法日曆日期', () => {
   assert.ok(isExpiry('2028-02-29', '有效日期 2028.02.29'));
@@ -58,7 +58,7 @@ test('模擬 Gemini，驗證日期及料理端點', async (t) => {
       generateContent: async ({ contents }) => ({
         text: JSON.stringify(
           Array.isArray(contents)
-            ? { kind: '製造日期', label: 'MFG 2026-11-10', date: '2026-11-10' }
+            ? { labels: [{ kind: '製造日期', label: 'MFG 2026-11-10', date: '2026-11-10' }] }
             : { recipes: [recipe] },
         ),
       }),
@@ -78,4 +78,11 @@ test('模擬 Gemini，驗證日期及料理端點', async (t) => {
   assert.equal((await post('date', { image: 'abc' })).status, 400);
   assert.equal((await (await post('date', { image: '/9j/' + 'a'.repeat(120) })).json()).date, '');
   assert.deepEqual((await (await post('recipes', { items: [{ name: '雞蛋' }] })).json()).recipes, [recipe]);
+});
+
+test('同一標籤有製造日與有效日只採用後者，兩個期限衝突時留空', () => {
+  const mfg = { kind: '製造日期', label: 'MFG 2026/12/20', date: '2026-12-20' };
+  const exp = { kind: '有效日期', label: '有效日期 EXP 2027/01/06', date: '2027-01-06' };
+  assert.deepEqual(selectExpiry([mfg, exp]), exp);
+  assert.equal(selectExpiry([mfg, exp, { ...exp, label: 'EXP 2027/01/05', date: '2027-01-05' }]).date, '');
 });

@@ -805,7 +805,7 @@ async function scanDate() {
         byId('pending').scrollIntoView({ block: 'center' });
         return;
       }
-      if (['製造日期', '最佳賞味期限'].includes(data.kind)) {
+      if (n === 3 && ['製造日期', '最佳賞味期限'].includes(data.kind)) {
         closeCamera('讀到' + data.kind + '，未當作有效日期。請對準有效日期再掃描或手動設定。');
         return;
       }
