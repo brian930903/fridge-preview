@@ -1,0 +1,406 @@
+* {
+  box-sizing: border-box;
+}
+[hidden],
+:empty:is(p, #detected, #pending) {
+  display: none !important;
+}
+:root {
+  font-family: system-ui, 'Microsoft JhengHei', sans-serif;
+  color: #173d30;
+  background: #f4f7f1;
+  --deep: #146044;
+  --line: #d9e5dc;
+}
+body,
+h1,
+h2,
+h3,
+ul {
+  margin: 0;
+}
+main {
+  width: min(100%, 800px);
+  margin: auto;
+  padding: 24px 16px 56px;
+}
+header,
+nav,
+.bar,
+.controls,
+.live-controls,
+#filters,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bar,
+header {
+  justify-content: space-between;
+}
+header {
+  background: #e1efd9;
+  border-radius: 26px;
+  padding: 14px 6%;
+  flex-wrap: nowrap;
+}
+header svg {
+  width: 30%;
+  height: auto;
+  max-width: 166px;
+}
+h1 {
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  letter-spacing: 0.02em;
+}
+h2 {
+  font-size: 1.22rem;
+}
+h3 {
+  font-size: 1rem;
+  margin: 22px 0 10px;
+}
+p,
+li {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+p {
+  margin: 8px 0;
+  color: #435f50;
+}
+#stats {
+  margin: 6px 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+nav {
+  margin: 14px 0;
+  background: white;
+  padding: 5px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+}
+nav svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+button,
+input,
+select {
+  font: inherit;
+  border-radius: 11px;
+  min-width: 0;
+  color: inherit;
+}
+button {
+  border: 0;
+  font-weight: 650;
+  cursor: pointer;
+  background: #e8f1e9;
+  min-height: 44px;
+  padding: 10px 15px;
+  color: #205640;
+}
+button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid #d98622;
+  outline-offset: 2px;
+}
+nav button,
+.controls button,
+.live-controls button {
+  flex: 1;
+  background: white;
+  white-space: nowrap;
+}
+.primary,
+[aria-pressed='true']:not(#audioToggle),
+#start,
+#liveToggle {
+  background: var(--deep);
+  color: white;
+}
+#liveToggle.active {
+  background: #a13929;
+}
+section {
+  padding: 24px;
+  background: white;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 28px #1e432808;
+}
+.link {
+  background: transparent;
+  padding: 6px;
+  font-size: 0.9rem;
+}
+.red,
+.error {
+  color: #a63223;
+}
+.wide {
+  width: 100%;
+  margin: 12px 0;
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  background: #fff;
+  border: 1px solid #bbcfc3;
+  padding: 8px;
+  font-size: 16px;
+}
+label {
+  min-width: 0;
+  font-weight: 550;
+  font-size: 0.86rem;
+  color: #456154;
+}
+label input,
+select {
+  margin-top: 5px;
+}
+form,
+.batch {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr auto;
+  gap: 10px;
+  align-items: end;
+}
+form,
+#emptyList,
+#pending > div {
+  padding: 16px;
+  background: #f2f7f1;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+#emptyList {
+  text-align: center;
+  padding: 32px 8px;
+  background: #fff;
+  border: 1px dashed #bdd2bf;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+.batch {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  grid-template-columns: 1.15fr 1fr 1.4fr auto;
+}
+.batch .bar {
+  grid-column: 1/-1;
+}
+small,
+.hint,
+#recipeStatus,
+#guide {
+  font-size: 0.86rem;
+  font-weight: 400;
+  color: #536b5b;
+}
+.pill {
+  font-size: 0.82rem;
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9px;
+  color: #256342;
+  background: #e5f3e8;
+  font-weight: 650;
+}
+.soon,
+#notice,
+#aiStatus,
+#pending > div {
+  color: #84430a;
+  background: #fff2d9;
+}
+.expired,
+.urgent {
+  color: #a13026;
+  background: #ffe8e4;
+}
+.none {
+  background: #eef1ee;
+  color: #526159;
+}
+#notice,
+#aiStatus,
+.status-box {
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+#filters {
+  padding: 12px 0;
+}
+#filters button {
+  font-size: 0.9rem;
+  padding: 8px 14px;
+  border-radius: 24px;
+  min-height: 40px;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  padding: 16px 0;
+  line-height: 1.65;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+summary small {
+  display: block;
+  margin: 5px 0 0 18px;
+}
+summary .pill {
+  float: right;
+  margin-left: 6px;
+}
+details[open] summary {
+  padding-bottom: 6px;
+}
+ol {
+  padding-left: 24px;
+}
+ol li {
+  margin: 7px 0;
+}
+a {
+  color: var(--deep);
+  font-weight: 600;
+  display: inline-block;
+  padding: 10px 0;
+  margin: 0 18px 10px 0;
+}
+.preview {
+  display: grid;
+  place-items: center;
+  background: #18392c;
+  color: white;
+  border-radius: 18px;
+  overflow: hidden;
+  height: min(42vh, 350px);
+}
+video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.controls,
+.live-controls,
+.status-box {
+  margin-top: 10px;
+}
+.controls,
+.live-controls button,
+.status-box {
+  background: #f1f6ef;
+}
+.controls {
+  background: none;
+}
+#stop {
+  background: #e8f1e9;
+}
+#scan h2 {
+  margin-bottom: 16px;
+}
+#status {
+  color: inherit;
+}
+#pending input {
+  margin: 10px 0;
+}
+#detected button {
+  margin: 4px;
+}
+@media (max-width: 680px) {
+  main {
+    padding: 12px 10px 32px;
+  }
+  section {
+    padding: 14px;
+  }
+  nav {
+    gap: 2px;
+  }
+  nav button,
+  button {
+    padding: 9px 10px;
+  }
+  form,
+  .batch {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 9px;
+  }
+  form {
+    padding: 12px;
+  }
+  .batch .actions {
+    justify-content: flex-end;
+  }
+  .batch .actions button {
+    font-size: 0.85rem;
+    padding: 8px;
+  }
+  header {
+    padding: 16px 12px;
+  }
+  #stats {
+    font-size: 0.8rem;
+  }
+  #filters {
+    gap: 6px;
+  }
+  #filters button {
+    padding: 7px 11px;
+  }
+  .live-controls button {
+    font-size: 0.88rem;
+  }
+  input[type='date'] {
+    padding: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .batch .actions {
+    grid-column: 1/-1;
+  }
+  .batch label:nth-of-type(3) {
+    grid-column: 1/-1;
+  }
+  nav button {
+    padding: 8px 3px;
+  }
+  form label:nth-child(3),
+  form button {
+    grid-column: 1/-1;
+  }
+}
