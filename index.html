@@ -118,6 +118,17 @@
           Gemini。結果會保留在此瀏覽器。
         </p>
         <p role="status" id="aiStatus"></p>
+        <div class="sources" role="group" aria-label="食譜範圍">
+          <button id="stockMode" aria-pressed="true">冰箱推薦</button>
+          <button id="allMode" aria-pressed="false">瀏覽內建食譜</button>
+        </div>
+        <input
+          id="dishSearch"
+          type="search"
+          aria-label="搜尋菜名或食材"
+          placeholder="搜尋菜名或食材，例如雞腿、豆腐"
+          maxlength="50"
+        />
         <div id="filters" aria-label="食譜篩選"></div>
         <p id="recipeStatus" role="status"></p>
         <div id="recipes"></div>

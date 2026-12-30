@@ -951,34 +951,25 @@ const tags = [
   ...categories,
   'AI 推薦',
 ];
-const references = {
-  番茄炒蛋: [430235, 'S8-RB2dn1lw'],
-  蔥花蛋: [392782, '8RLMoUw2vaY'],
-  黃金蛋炒飯: [42874, 'yspYhq-c-k8'],
-  滑嫩蒸蛋: [195962, 'qT_zjhaU83Y'],
-  番茄豆腐湯: [435774],
-  蒜炒高麗菜: [330727],
-  洋蔥馬鈴薯煎餅: [null, 'DYdpi5kOouY'],
-  奶香薯泥: [null, 'WIZO3Y7U9kM'],
-  香煎豆腐: [487200],
-  菇菇炒蛋: [257024],
-  洋蔥炒豬肉: [290882],
-  蒜香雞胸肉: [410809],
-};
-const base = cookbook.map(([title, minutes, names, amounts, ...steps]) => {
-  const parts = amounts.split('、');
-  return {
-    title,
-    minutes,
-    names,
-    amounts: parts.slice(0, names.length).join('、'),
-    seasoning: parts.slice(names.length).join('、'),
-    steps,
-    servings: title === '黃金蛋炒飯' ? 1 : 2,
-    difficulty: title === '洋蔥馬鈴薯煎餅' ? '普通' : '簡單',
-    category: title.includes('飯') ? '主食' : title.endsWith('湯') ? '湯品' : '配菜',
-  };
-});
+const recipesByTitle = new Map(base.map((r) => [r.title, r]));
+const search = byId('dishSearch');
+const pageSize = 16;
+const limits = [pageSize, pageSize];
+let browsing = false;
+byId('allMode').textContent = '內建食譜 · ' + base.length + ' 道';
+function resetResults() {
+  limits.fill(pageSize);
+  renderRecipes();
+}
+function setScope(all) {
+  browsing = all;
+  selected.clear();
+  search.value = '';
+  resetResults();
+}
+byId('stockMode').onclick = () => setScope(false);
+byId('allMode').onclick = () => setScope(true);
+search.oninput = resetResults;
 function canonical(s) {
   const n = normalizeName(s);
   return aliases.get(n) || n;
@@ -1010,7 +1001,7 @@ for (const label of tags) {
         if (group.includes(label)) group.forEach((t) => selected.delete(t));
       selected.add(label);
     }
-    renderRecipes();
+    resetResults();
   });
   byId('filters').append(b);
 }
@@ -1054,7 +1045,7 @@ function findRecipes(stock) {
   const have = new Set(stock.map((i) => canonical(i.name)));
   const priority = new Set(stock.filter(soon).map((i) => canonical(i.name)));
   const all = new Map();
-  for (const r of generated) {
+  for (const r of browsing ? [] : generated) {
     all.set(r.title, {
       ...r,
       ai: true,
@@ -1064,7 +1055,15 @@ function findRecipes(stock) {
   }
   for (const r of base)
     if (!all.has(r.title) || !all.get(r.title).names.some((n) => have.has(canonical(n)))) all.set(r.title, r);
+  const term = normalizeName(search.value),
+    ingredient = canonical(term);
   return [...all.values()]
+    .filter(
+      (r) =>
+        !term ||
+        normalizeName(r.title).includes(term) ||
+        r.names.some((n) => normalizeName(n).includes(term) || canonical(n).includes(ingredient)),
+    )
     .filter((r) => !removed.has(r.title))
     .map((r) => ({
       ...r,
@@ -1072,7 +1071,7 @@ function findRecipes(stock) {
       priority: r.names.filter((n) => priority.has(canonical(n))),
       need: r.names.filter((n) => !have.has(canonical(n))),
     }))
-    .filter((r) => r.have.length && [...selected].every((t) => matchesTag(r, t)))
+    .filter((r) => (browsing || r.have.length) && [...selected].every((t) => matchesTag(r, t)))
     .sort(
       (a, b) =>
         a.need.length - b.need.length ||
@@ -1081,19 +1080,28 @@ function findRecipes(stock) {
         a.minutes - b.minutes,
     );
 }
-function recipeRow(r) {
+function recipeRow(r, showStock) {
   const row = el('details');
   row.dataset.title = r.title;
   const heading = el('summary');
   const percent = Math.round((100 * r.have.length) / r.names.length);
+  if (showStock) heading.append(el('span', percent + '%', 'pill ' + (r.need.length ? 'soon' : '')));
   heading.append(
-    el('span', percent + '%', 'pill ' + (r.need.length ? 'soon' : '')),
     (r.ai ? '✦ AI · ' : '') + r.title,
     el('small', [r.minutes + ' 分鐘', r.servings + ' 人份', r.difficulty, r.category].join(' · ')),
-    el('small', '已有 ' + r.have.join('、')),
+    el(
+      'small',
+      showStock
+        ? r.have.length
+          ? '已有 ' + r.have.join('、')
+          : '主料尚未加入冰箱'
+        : '主料 · ' + r.names.join('、'),
+    ),
   );
+
   if (r.priority.length) heading.append(el('small', '優先消耗 ' + r.priority.join('、'), 'red'));
-  if (r.need.length) heading.append(el('small', '缺 ' + r.need.length + ' 項：' + r.need.join('、'), 'red'));
+  if (showStock && r.need.length)
+    heading.append(el('small', '缺 ' + r.need.length + ' 項：' + r.need.join('、'), 'red'));
   const steps = el('ol');
   for (const step of r.steps) steps.append(el('li', step));
   row.append(heading, el('p', '主料用量：' + r.amounts), el('p', '調味與用水：' + r.seasoning), steps);
@@ -1104,7 +1112,7 @@ function recipeRow(r) {
     a.rel = 'noopener noreferrer';
     row.append(a);
   }
-  const [article, videoId] = Object.hasOwn(references, r.title) ? references[r.title] : [];
+  const { article, video: videoId } = recipesByTitle.get(r.title) || {};
   if (article) link('愛料理食譜', 'https://icook.tw/recipes/' + article);
   if (videoId) link('教學影片', 'https://www.youtube.com/watch?v=' + videoId);
   else
@@ -1116,11 +1124,17 @@ function recipeRow(r) {
   return row;
 }
 function renderRecipes() {
+  if (byId('menu').hidden) return;
   const stock = usable();
+  byId('stockMode').setAttribute('aria-pressed', String(!browsing));
+  byId('allMode').setAttribute('aria-pressed', String(browsing));
+  for (const b of byId('filters').children) b.hidden = browsing && b.textContent === 'AI 推薦';
   aiButton.disabled = loading || !stock.length;
   byId('inventory').textContent = stock.length
     ? '可用食材 · ' + stock.map((i) => i.name + (soon(i) ? '（即期）' : '')).join('、')
-    : '目前沒有可用食材，請先到冰箱新增。';
+    : browsing
+      ? '尚無可用食材，仍可查看每道料理的用量和做法。'
+      : '冰箱尚無可用食材，點「內建食譜」即可瀏覽所有料理。';
   for (const b of byId('filters').children)
     b.setAttribute(
       'aria-pressed',
@@ -1133,19 +1147,23 @@ function renderRecipes() {
   const results = findRecipes(stock);
   byId('recipeStatus').textContent = results.length
     ? '共 ' + results.length + ' 道 · 點選菜名查看做法'
-    : !stock.length
-      ? ''
-      : selected.size
-        ? '沒有符合的料理，試試「全部」。'
-        : '沒有符合的食譜，試試 AI 智慧推薦。';
+    : search.value.trim()
+      ? '找不到相符的料理，請換個關鍵字或清除篩選。'
+      : !stock.length && !browsing
+        ? ''
+        : selected.size
+          ? '沒有符合的料理，試試「全部」。'
+          : '沒有符合的食譜，試試 AI 智慧推薦。';
   for (const missing of [false, true]) {
     const group = results.filter((r) => !!r.need.length === missing);
     if (!group.length) continue;
-    list.append(el('h3', (missing ? '還缺食材' : '可直接製作') + ' · ' + group.length + ' 道'));
+    if (stock.length)
+      list.append(el('h3', (missing ? '還缺食材' : '可直接製作') + ' · ' + group.length + ' 道'));
     const ul = el('ul');
-    for (const r of group) {
+    const slot = Number(missing);
+    for (const r of group.slice(0, limits[slot])) {
       const li = el('li'),
-        row = recipeRow(r);
+        row = recipeRow(r, stock.length > 0);
       row.open = opened.has(r.title);
       li.className = 'recipeItem';
       const del = button('刪除', () => changeRemoved(r.title, true), 'link red deleteRecipe');
@@ -1154,6 +1172,23 @@ function renderRecipes() {
       ul.append(li);
     }
     list.append(ul);
+    const remaining = group.length - limits[slot];
+    if (remaining > 0)
+      list.append(
+        button(
+          '再顯示 ' + Math.min(pageSize, remaining) + ' 道（剩 ' + remaining + ' 道）',
+          () => {
+            const next = group[limits[slot]].title;
+            limits[slot] += pageSize;
+            renderRecipes();
+            [...list.querySelectorAll('details')]
+              .find((d) => d.dataset.title === next)
+              ?.querySelector('summary')
+              .focus({ preventScroll: true });
+          },
+          'more',
+        ),
+      );
   }
 }
 aiButton.onclick = async () => {
@@ -1173,7 +1208,7 @@ aiButton.onclick = async () => {
       return;
     }
     generated = data.recipes;
-    selected.clear();
+    setScope(false);
     const count = generated.filter((r) => !removed.has(r.title)).length;
     status.textContent =
       '已生成 ' +
