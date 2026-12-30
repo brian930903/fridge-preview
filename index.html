@@ -54,11 +54,6 @@
       <p id="notice" role="status"></p>
       <section id="scan" hidden>
         <h2>鏡頭辨識</h2>
-        <label
-          >掃描目標<select id="target">
-            <option value="">辨識食材與包裝日期</option>
-          </select></label
-        >
         <p id="guide"></p>
         <div class="preview">
           <video id="video" autoplay muted playsinline hidden></video>
@@ -82,7 +77,6 @@
         </div>
 
         <div id="pending" aria-live="polite"></div>
-        <div id="detected"></div>
         <p class="hint">辨識時，畫面會經由伺服器傳送至 Gemini。本站不儲存照片。離開掃描頁即關閉相機。</p>
       </section>
       <section id="fridge">
@@ -94,7 +88,7 @@
           <label
             >食材名稱<input id="addName" type="text" required maxlength="40" placeholder="例如番茄"
           /></label>
-          <label>數量／備註<input id="addQty" type="text" maxlength="40" placeholder="例如 2 顆" /></label>
+          <div id="quantitySlot"></div>
           <label>有效日期（選填）<input id="addDate" type="date" min="2000-01-01" max="2099-12-31" /></label>
           <button id="addBtn" class="primary">＋ 新增</button>
         </form>
@@ -127,6 +121,10 @@
         <div id="filters" aria-label="食譜篩選"></div>
         <p id="recipeStatus" role="status"></p>
         <div id="recipes"></div>
+        <details id="removed" hidden>
+          <summary>已刪除的食譜</summary>
+          <ul></ul>
+        </details>
         <p class="hint">
           按主料名稱配對，預設有水、油、鹽、糖、醬油。請核對用量、食材狀況和 AI
           步驟。外部教學的配方可能略有不同。

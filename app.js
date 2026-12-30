@@ -15,7 +15,7 @@ const ctx = canvas.getContext('2d');
 
 const addForm = byId('addForm');
 const addNameInput = byId('addName');
-const addQtyInput = byId('addQty');
+
 const listEl = byId('ingredientList');
 const emptyListEl = byId('emptyList');
 const itemCountEl = byId('itemCount');
@@ -58,6 +58,7 @@ function loadItems() {
         expiry: validDate(entry.expiry) ? entry.expiry : '',
         name: entry.name.trim().slice(0, 40),
         quantity: typeof entry.quantity === 'string' ? entry.quantity.trim().slice(0, 40) : '',
+        unitOverride: typeof entry.unitOverride === 'string' ? entry.unitOverride.slice(0, 6) : '',
         source: entry.source === 'manual' ? 'manual' : 'ai',
       }));
   } catch {
@@ -221,7 +222,7 @@ function updateLiveButtons() {
   );
   btnLive.disabled = !stream;
   btnLive.classList.toggle('active', hasLive);
-  btnLive.textContent = hasLive ? '停止辨識' : target.value ? '開始掃日期' : '開始即時辨識';
+  btnLive.textContent = hasLive ? '停止辨識' : scanBatchId ? '開始掃日期' : '開始即時辨識';
   btnScanNow.disabled = !(stream && hasLive && liveReady);
 }
 
@@ -261,7 +262,7 @@ function startLive() {
     return;
   }
 
-  if (target.value) {
+  if (scanBatchId) {
     scanDate();
     return;
   }
@@ -405,7 +406,7 @@ btnStart.onclick = async () => {
     video.hidden = false;
     empty.hidden = true;
     updateLiveButtons();
-    if (target.value) {
+    if (scanBatchId) {
       scanDate();
       return;
     }
@@ -442,7 +443,7 @@ btnAudio.onclick = () => {
   }
 };
 
-const target = byId('target');
+let scanBatchId = '';
 const pending = new Map();
 const today = () => {
   const d = new Date();
@@ -480,7 +481,8 @@ function button(text, fn, cls) {
   b.onclick = fn;
   return b;
 }
-function openPage(id) {
+function openPage(id, batchId = '') {
+  scanBatchId = batchId;
   if (id !== 'scan') closeCamera();
   for (const section of document.querySelectorAll('main>section')) section.hidden = section.id !== id;
   for (const b of document.querySelectorAll('nav button'))
@@ -494,14 +496,137 @@ function openPage(id) {
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => openPage(b.dataset.page);
 byId('toMenu').onclick = () => openPage('menu');
 byId('toScan').onclick = () => {
-  target.value = '';
-  mode();
   openPage('scan');
 };
 function save() {
   saveItems();
   renderList();
 }
+// Match specific items before general groups, e.g. 高麗菜 before 菜.
+const unitRules = [
+  [/豆腐乳|果醬|花生醬/, '罐'],
+  [/豆腐|豆花|優格|奶酪|布丁|盒裝|雞蛋盒/, '盒'],
+  [/蛋糕|牛排|豬排|雞排|雞胸|魚排|魚肉|鮭魚片|薑塊|生薑|老薑|奶油乳酪/, '塊'],
+  [/蛋餅皮|吐司|土司|火腿|培根|肉片|起司片|乳酪片|魚片|海苔/, '片'],
+  [/蛋液|麵粉|太白粉|砂糖|鹽|絞肉|肉絲|肉末|肉丁|雞肉|牛肉|豬肉|羊肉|蝦仁|乾麵|白米|糙米|燕麥/, '克'],
+  [/牛奶|鮮奶|豆漿|果汁|醬油|食用油|橄欖油|鮮乳|優酪乳|飲料|醋/, '瓶'],
+  [/罐頭|鮪魚罐|啤酒/, '罐'],
+  [
+    /高麗菜|包心菜|捲心菜|甘藍|西蘭花|球萵苣|蛋$|蛋黃|蛋白|番茄|蕃茄|西紅柿|洋蔥|馬鈴薯|蒜頭|蘋果|橘子|柳丁|檸檬|奇異果|酪梨|西瓜|鳳梨|芒果|水蜜桃|桃子|梨子|南瓜/,
+    '顆',
+  ],
+  [/蒜瓣|大蒜/, '瓣'],
+  [/金針菇|鴻喜菇|雪白菇|豆芽|冷凍蔬菜|泡麵|餃子皮/, '包'],
+  [/香菇|蘑菇|木耳|菇/, '朵'],
+  [/蘿蔔|胡蘿蔔|玉米|香蕉|茄子|牛蒡|芹菜梗|蘆筍|香腸|熱狗/, '根'],
+  [/小黃瓜|大黃瓜|絲瓜|苦瓜|櫛瓜|地瓜|魚$/, '條'],
+  [/麵包|饅頭|包子/, '個'],
+  [/青椒|甜椒|彩椒|辣椒/, '顆'],
+  [/雞腿|雞翅|蝦$|蟹$|鴨$|雞$/, '隻'],
+  [/白飯|米飯|剩飯|粥$/, '碗'],
+  [/水餃|餛飩|丸子|草莓|葡萄/, '顆'],
+  [/菜|蔥|韭黃|青江|萵苣|地瓜葉|菠菜|香芹|茼蒿|九層塔|芫荽|青蒜|豆苗|油麥|空心|龍鬚|小松|羅勒/, '把'],
+];
+function unitFor(name) {
+  const clean = normalizeName(name).normalize('NFKC');
+  return clean ? unitRules.find(([rule]) => rule.test(clean))?.[1] || '份' : '';
+}
+const amountPattern = /^(?:約|剩)?\s*(?:\d+(?:[./]\d+)?|[零一二兩三四五六七八九十百半]+|[０-９]+)$/;
+function splitQuantity(name, quantity, override) {
+  const unit = override || unitFor(name);
+  const match = quantity.match(
+    /^(.+?)\s*(公斤|公克|毫升|公升|台斤|kg|ml|g|顆|個|粒|支|把|根|條|份|杯|塊|片|克|瓶|罐|盒|包|袋|斤|隻|尾|碗|朵|瓣|串|枝|盒裝)$/i,
+  );
+  if (match && amountPattern.test(match[1])) return { amount: match[1], unit: match[2] };
+  if (override && quantity.endsWith(' ' + override))
+    return { amount: quantity.slice(0, -1 - override.length), unit };
+  return { amount: quantity, unit };
+}
+function withUnit(value, unit) {
+  const amount = value.trim();
+  return amountPattern.test(amount) && unit && amount.length + 1 + unit.length <= 40
+    ? amount + ' ' + unit
+    : amount;
+}
+// Keep the stored quantity readable by old clients, the clipboard and Gemini.
+function quantityField(nameInput, item) {
+  const box = el('div', null, 'qty');
+  const amountLabel = el('label', '數量／備註'),
+    unitLabel = el('label', '單位');
+  const amount = el('input'),
+    unit = el('input');
+  amount.type = unit.type = 'text';
+  amount.maxLength = 40;
+  unit.maxLength = 6;
+  amount.placeholder = '數量';
+  unit.placeholder = '自動';
+  if (!item) {
+    amount.id = 'addQty';
+    unit.id = 'addUnit';
+  }
+  const initial = splitQuantity(nameInput.value, item?.quantity || '', item?.unitOverride);
+  amount.value = initial.amount;
+  unit.value = initial.unit;
+  let manual = !!item?.unitOverride || initial.unit !== unitFor(nameInput.value);
+  function refresh() {
+    if (!manual) unit.value = unitFor(nameInput.value);
+    unit.disabled = !!amount.value.trim() && !amountPattern.test(amount.value.trim());
+    if (unit.disabled) {
+      unit.value = '';
+      unit.placeholder = '—';
+    } else unit.placeholder = '自動';
+  }
+  function read() {
+    const choice = unit.disabled ? '' : unit.value.trim() || unitFor(nameInput.value);
+    return { quantity: withUnit(amount.value, choice), unitOverride: manual ? choice : '' };
+  }
+  function saveQuantity() {
+    if (!item) return;
+    Object.assign(item, read(), { source: 'manual' });
+    saveItems();
+  }
+  unit.oninput = () => {
+    manual = !!unit.value.trim();
+  };
+  unit.onchange = () => {
+    refresh();
+    saveQuantity();
+  };
+  amount.oninput = () => {
+    if (unit.disabled) manual = false;
+    refresh();
+  };
+  amount.onchange = () => {
+    const parsed = splitQuantity(nameInput.value, amount.value.trim());
+    if (parsed.amount !== amount.value.trim()) {
+      amount.value = parsed.amount;
+      unit.value = parsed.unit;
+      manual = true;
+    }
+    refresh();
+    saveQuantity();
+  };
+  nameInput.addEventListener('input', refresh);
+  nameInput.addEventListener('change', () => {
+    refresh();
+    saveQuantity();
+  });
+  refresh();
+  amountLabel.append(amount);
+  unitLabel.append(unit);
+  box.append(amountLabel, unitLabel);
+  return {
+    box,
+    read,
+    reset() {
+      manual = false;
+      refresh();
+    },
+  };
+}
+const newQuantity = quantityField(addNameInput);
+byId('quantitySlot').replaceWith(newQuantity.box);
+
 function inputFor(i, key, title) {
   const label = el('label', title),
     input = el('input');
@@ -518,11 +643,10 @@ function inputFor(i, key, title) {
     }
     i[key] = input.value.trim();
     i.source = 'manual';
-    if (key !== 'quantity') pending.delete(i.id);
+    pending.delete(i.id);
     saveItems();
     if (key === 'expiry') renderList();
     else {
-      refreshTargets();
       renderRecipes();
     }
   };
@@ -570,17 +694,17 @@ function renderList() {
     remove.setAttribute('aria-label', '刪除 ' + i.name);
     actions.append(
       button('掃日期', () => {
-        target.value = i.id;
-        mode();
-        openPage('scan');
+        openPage('scan', i.id);
         btnStart.click();
       }),
       remove,
     );
+    const nameField = inputFor(i, 'name', '食材名稱');
+    nameField.addEventListener('change', () => remove.setAttribute('aria-label', '刪除 ' + i.name));
     row.append(
       bar,
-      inputFor(i, 'name', '食材名稱'),
-      inputFor(i, 'quantity', '數量／備註'),
+      nameField,
+      quantityField(nameField.querySelector('input'), i).box,
       inputFor(i, 'expiry', '有效日期'),
       actions,
     );
@@ -598,43 +722,27 @@ function renderList() {
       );
     listEl.append(row);
   }
-  refreshTargets();
   showCandidates();
   renderRecipes();
-}
-function refreshTargets() {
-  const selected = target.value;
-  target.length = 1;
-  byId('detected').replaceChildren();
-  for (const [idx, i] of items.entries()) {
-    const title = idx + 1 + '. ' + i.name + ' ' + i.quantity + ' ' + (i.expiry || '');
-    target.add(new Option('掃日期 · ' + title, i.id));
-    byId('detected').append(
-      button(title, () => {
-        target.value = i.id;
-        mode();
-        if (stream) scanDate();
-        else btnStart.click();
-      }),
-    );
-  }
-  if (items.some((i) => i.id === selected)) target.value = selected;
-  if (items.length) byId('detected').prepend(el('p', '點選一批食材，切換到日期掃描'));
 }
 function addBatch(name, quantity = '', expiry = '', source = 'manual') {
   if (items.length >= 120) {
     byId('notice').textContent = '已達 120 批，請先整理清單。';
     return;
   }
-  const i = { id: createId(), name, quantity, expiry, source };
+  const i = { id: createId(), name, quantity: withUnit(quantity, unitFor(name)), expiry, source };
   items.push(i);
   return i;
 }
 addForm.onsubmit = (e) => {
   e.preventDefault();
   if (!addNameInput.value.trim()) return;
-  if (addBatch(addNameInput.value.trim(), addQtyInput.value.trim(), byId('addDate').value)) {
+  const { quantity, unitOverride } = newQuantity.read();
+  const batch = addBatch(addNameInput.value.trim(), quantity, byId('addDate').value);
+  if (batch) {
+    batch.unitOverride = unitOverride;
     addForm.reset();
+    newQuantity.reset();
     save();
     addNameInput.focus();
   }
@@ -672,12 +780,11 @@ function mergeDetectedIngredients(incoming) {
       i = addBatch(raw.name, raw.quantity || '', '', 'ai');
       if (i) added++;
     } else if (matches.length === 1 && i.source === 'ai' && !i.expiry && raw.quantity)
-      i.quantity = raw.quantity;
+      i.quantity = withUnit(raw.quantity, unitFor(i.name));
     if (i && validDate(raw.expiry) && !pending.has(i.id))
       pending.set(i.id, { date: raw.expiry, label: raw.label, split: !!i.expiry, quantity: raw.quantity });
   }
   saveItems();
-  refreshTargets();
   renderRecipes();
   showCandidates();
   updateStats();
@@ -762,24 +869,22 @@ function mode() {
   stopLive();
   cancelScan();
   setTranscript('');
-  btnScanNow.hidden = btnAudio.hidden = !!target.value;
-  btnLive.textContent = target.value ? '開始掃日期' : '開始即時辨識';
-  byId('guide').textContent = target.value
-    ? '讓「有效期限」與日期一起入鏡，停穩並避開反光。自動讀取最多 3 次，不用拍照。'
-    : '開啟相機後按「開始即時辨識」。辨識食材後，點選下方食材可單獨掃日期。';
+  btnScanNow.hidden = btnAudio.hidden = !!scanBatchId;
+  btnLive.textContent = scanBatchId ? '開始掃日期' : '開始即時辨識';
+  byId('guide').textContent = scanBatchId
+    ? '正在掃描「' +
+      items.find((i) => i.id === scanBatchId)?.name +
+      '」。讓「有效期限」與日期一起入鏡，停穩並避開反光。自動讀取最多 3 次，不用拍照。'
+    : '開啟相機後按「開始即時辨識」。請將食材及包裝上的有效日期對準鏡頭。';
   setStatus(stream ? '相機已開啟。' : '請開啟相機並允許瀏覽器使用鏡頭。');
 }
-target.onchange = () => {
-  mode();
-  if (stream && target.value) scanDate();
-};
 async function scanDate() {
   if (dateRequest) {
     cancelScan();
     mode();
     return;
   }
-  const item = items.find((i) => i.id === target.value);
+  const item = items.find((i) => i.id === scanBatchId);
   if (!item || !stream) return;
   const ctrl = (dateRequest = new AbortController());
   btnLive.textContent = '停止掃描';
@@ -909,6 +1014,42 @@ for (const label of tags) {
   });
   byId('filters').append(b);
 }
+// The list already merges built-in and generated recipes by title.
+const removedKey = 'fridge_removed_recipes_v1';
+const removed = new Set();
+try {
+  const titles = JSON.parse(localStorage.getItem(removedKey));
+  if (Array.isArray(titles)) for (const title of titles) if (typeof title === 'string') removed.add(title);
+} catch {}
+function changeRemoved(title, remove) {
+  if (remove) removed.add(title);
+  else removed.delete(title);
+  const message = byId('aiStatus');
+  message.textContent = remove
+    ? '已刪除「' + title + '」。可在清單底部還原。'
+    : '已還原「' + title + '」，將依食材及篩選條件顯示。';
+  try {
+    localStorage.setItem(removedKey, JSON.stringify([...removed]));
+  } catch {
+    message.textContent += ' 變更僅保留於本頁。';
+  }
+  renderRecipes();
+}
+function renderRemoved() {
+  const panel = byId('removed');
+  panel.hidden = !removed.size;
+  panel.querySelector('summary').textContent = '已刪除的食譜（' + removed.size + '）';
+  const list = panel.querySelector('ul');
+  list.replaceChildren();
+  for (const title of [...removed].reverse()) {
+    const row = el('li', null, 'bar');
+    const restore = button('還原', () => changeRemoved(title, false), 'link');
+    restore.setAttribute('aria-label', '還原食譜 ' + title);
+    row.append(el('span', title), restore);
+    list.append(row);
+  }
+}
+
 function findRecipes(stock) {
   const have = new Set(stock.map((i) => canonical(i.name)));
   const priority = new Set(stock.filter(soon).map((i) => canonical(i.name)));
@@ -924,6 +1065,7 @@ function findRecipes(stock) {
   for (const r of base)
     if (!all.has(r.title) || !all.get(r.title).names.some((n) => have.has(canonical(n)))) all.set(r.title, r);
   return [...all.values()]
+    .filter((r) => !removed.has(r.title))
     .map((r) => ({
       ...r,
       have: r.names.filter((n) => have.has(canonical(n))),
@@ -987,6 +1129,7 @@ function renderRecipes() {
   const list = byId('recipes');
   const opened = new Set([...list.querySelectorAll('details[open]')].map((d) => d.dataset.title));
   list.replaceChildren();
+  renderRemoved();
   const results = findRecipes(stock);
   byId('recipeStatus').textContent = results.length
     ? '共 ' + results.length + ' 道 · 點選菜名查看做法'
@@ -1004,7 +1147,10 @@ function renderRecipes() {
       const li = el('li'),
         row = recipeRow(r);
       row.open = opened.has(r.title);
-      li.append(row);
+      li.className = 'recipeItem';
+      const del = button('刪除', () => changeRemoved(r.title, true), 'link red deleteRecipe');
+      del.setAttribute('aria-label', '刪除食譜 ' + r.title);
+      li.append(row, del);
       ul.append(li);
     }
     list.append(ul);
@@ -1028,8 +1174,13 @@ aiButton.onclick = async () => {
     }
     generated = data.recipes;
     selected.clear();
+    const count = generated.filter((r) => !removed.has(r.title)).length;
     status.textContent =
-      '已生成 ' + generated.length + ' 道料理，已依目前庫存重新配對。點「AI 推薦」只看生成結果。';
+      '已生成 ' +
+      generated.length +
+      ' 道料理' +
+      (count === generated.length ? '' : '，已排除 ' + (generated.length - count) + ' 道先前刪除的料理') +
+      '。點「AI 推薦」只看生成結果。';
     try {
       localStorage.setItem(aiKey, JSON.stringify(generated));
     } catch {

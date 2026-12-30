@@ -2,7 +2,7 @@
   box-sizing: border-box;
 }
 [hidden],
-:empty:is(p, #detected, #pending) {
+:empty:is(p, #pending) {
   display: none !important;
 }
 :root {
@@ -185,7 +185,7 @@ select {
 form,
 .batch {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1.3fr auto;
+  grid-template-columns: 1.1fr 1.25fr 1.3fr auto;
   gap: 10px;
   align-items: end;
 }
@@ -210,7 +210,7 @@ ul {
 .batch {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
-  grid-template-columns: 1.15fr 1fr 1.4fr auto;
+  grid-template-columns: 1.1fr 1.25fr 1.4fr auto;
 }
 .batch .bar {
   grid-column: 1/-1;
@@ -338,9 +338,58 @@ video {
 #pending input {
   margin: 10px 0;
 }
-#detected button {
-  margin: 4px;
+.qty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.4rem;
+  gap: 4px;
+  min-width: 0;
 }
+.qty input {
+  padding-inline: 5px;
+}
+.qty label:last-child input {
+  text-align: center;
+  background: #edf5ee;
+  color: #205640;
+}
+.qty input:disabled {
+  opacity: 0.5;
+}
+.recipeItem {
+  position: relative;
+}
+.recipeItem summary {
+  padding-right: 56px;
+}
+.deleteRecipe {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  min-width: 46px;
+}
+#removed {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+#removed li {
+  border-bottom: 1px solid var(--line);
+}
+#removed span {
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+@media (max-width: 480px) {
+  .qty {
+    grid-template-columns: minmax(0, 1fr) 2.9rem;
+  }
+  .qty label:first-child {
+    font-size: 0.8rem;
+  }
+  .batch .actions {
+    gap: 4px;
+  }
+}
+
 @media (max-width: 680px) {
   main {
     padding: 12px 10px 32px;
@@ -357,7 +406,7 @@ video {
   }
   form,
   .batch {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     gap: 9px;
   }
   form {
@@ -389,17 +438,17 @@ video {
     padding: 5px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 399px) {
   .batch .actions {
     grid-column: 1/-1;
   }
-  .batch label:nth-of-type(3) {
+  .batch > label:last-of-type {
     grid-column: 1/-1;
   }
   nav button {
     padding: 8px 3px;
   }
-  form label:nth-child(3),
+  form > label:last-of-type,
   form button {
     grid-column: 1/-1;
   }
